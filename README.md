@@ -43,6 +43,29 @@ Cashless CSV columns: `id` (or `transaction_id`/`reference`), `amount` (or `valu
 
 Download the fuel-card template from **Fuel card sales**. Its CSV columns, in order, are `amount,type,name`. `type` should contain `sale` or `topup`; `name` must match an attendant's full name or ID. Importing a category replaces that category's total for matching attendants, preventing repeated uploads from double-counting. Legacy headers `employee,type,amount` are also accepted.
 
+## Docker deployment
+
+```bash
+cd /var/www/shifts
+cp .env.example .env
+nano .env
+chmod 600 .env
+npm run docker:up
+npm run docker:logs
+```
+
+Set `POSTGRES_PASSWORD` in `.env` before starting. Compose binds PostgreSQL to `127.0.0.1:5433` and SHIFTS to `127.0.0.1:5173`. Docker migration runs automatically before the app starts. Existing PostgreSQL services on `5432` are not changed.
+
+Verify the containers and ports:
+
+```bash
+docker compose ps
+sudo ss -ltnp | grep -E '5173|5433'
+curl -fsS http://127.0.0.1:5173/api/health
+```
+
+Configure Nginx later to proxy `https://shifts.thesaementtech.online` to `http://127.0.0.1:5173`.
+
 ## Data and deployment
 
 Local development uses JSON repositories by default. Set `DATABASE_URL` or `PGHOST` to enable PostgreSQL. PostgreSQL stores auth and station documents in the `app_documents` table as JSONB, keyed separately by auth scope and site location.

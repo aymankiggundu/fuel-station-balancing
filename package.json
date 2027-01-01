@@ -11,7 +11,10 @@
     "test": "node --test",
     "preview": "node node_modules/vite/bin/vite.js preview",
     "migrate": "node scripts/migrate.js",
-    "db:check": "node scripts/migrate.js"
+    "db:check": "node scripts/migrate.js",
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f app postgres"
   },
   "dependencies": {
     "dotenv": "^18.0.10",

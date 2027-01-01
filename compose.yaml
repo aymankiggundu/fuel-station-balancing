@@ -1,0 +1,43 @@
+name: shifts
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-shifts}
+      POSTGRES_USER: ${POSTGRES_USER:-shifts_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - shifts_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-shifts_app} -d ${POSTGRES_DB:-shifts}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "5173"
+      HOST: "0.0.0.0"
+      COOKIE_SECURE: "true"
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB:-shifts}
+      PGUSER: ${POSTGRES_USER:-shifts_app}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      PGSSL: "false"
+    ports:
+      - "127.0.0.1:${APP_HOST_PORT:-5173}:5173"
+
+volumes:
+  shifts_postgres_data:
