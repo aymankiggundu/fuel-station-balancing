@@ -64,7 +64,7 @@ sudo ss -ltnp | grep -E '5173|5433'
 curl -fsS http://127.0.0.1:5173/api/health
 ```
 
-Configure Nginx later to proxy `https://shifts.thesaementtech.online` to `http://127.0.0.1:5173`.
+Configure Nginx later to proxy `https://shifts.thebasementtech.online` to `http://127.0.0.1:5173`.
 
 ## Data and deployment
 
@@ -91,6 +91,6 @@ HOST=127.0.0.1
 PORT=5173
 ```
 
-On a server, configure `DATABASE_URL` or the `PG*` variables in the process manager environment rather than placing `.env` in git. Run `npm run migrate` once before starting the app, and verify listening ports with `ss -ltnp` before selecting the application port. Set `PORT` to an unused port and configure Nginx or the existing reverse proxy for `shifts.thesaementtech.online`.
+On a server, configure `DATABASE_URL` or the `PG*` variables in the process manager environment rather than placing `.env` in git. Run `npm run migrate` once before starting the app, and verify listening ports with `ss -ltnp` before selecting the application port. Set `PORT` to an unused port and configure Nginx or the existing reverse proxy for `shifts.thebasementtech.online`.
 
 The API binds to `127.0.0.1` by default; set `HOST=0.0.0.0` only when a reverse proxy requires direct network binding. Accounts currently have equal access to their site's workspace; role permissions, backups, robust CSV parsing, and audit controls are still needed before audited financial close-out.
