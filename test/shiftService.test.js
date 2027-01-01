@@ -72,6 +72,45 @@ test('a shift cannot close while a nozzle is unassigned', async () => {
   })
 })
 
+test('removing an attendant preserves that person in history but excludes them from the next shift', async () => {
+  await temporaryService(async (service) => {
+    const first = await service.getState()
+    const sarah = first.staff.find((person) => person.id === 'sarah')
+    first.staffArchive = [sarah]
+    first.staff = first.staff.filter((person) => person.id !== 'sarah')
+    first.meterRows = first.meterRows.map((row) => row.staffId === 'sarah' ? { ...row, staffId: 'daniel' } : row)
+    first.pumpGroups = first.pumpGroups.map((group) => group.staffId === 'sarah' ? { ...group, staffId: 'daniel' } : group)
+    first.transactions = first.transactions.map((transaction) => transaction.staffId === 'sarah' ? { ...transaction, staffId: '', status: 'available' } : transaction)
+    await service.updateState(first)
+
+    const closed = await service.closeShift('owner')
+    assert.ok(closed.history[0].staff.some((person) => person.id === 'sarah'))
+
+    const next = await service.startShift({ name: 'Next shift', date: '2027-01-02' })
+    assert.ok(!next.staff.some((person) => person.id === 'sarah'))
+  })
+})
+
+test('a removed attendant can be restored with the same identity without duplicating the roster', async () => {
+  await temporaryService(async (service) => {
+    const state = await service.getState()
+    const sarah = state.staff.find((person) => person.id === 'sarah')
+    state.staff = state.staff.filter((person) => person.id !== 'sarah')
+    state.staffArchive = [sarah]
+    await service.updateState(state)
+
+    const restored = await service.getState()
+    const alreadyActive = restored.staffArchive.find((person) => person.id === 'sarah')
+    restored.staffArchive = restored.staffArchive.filter((person) => person.id !== 'sarah')
+    restored.staff = [...restored.staff, alreadyActive]
+    await service.updateState(restored)
+
+    const finalState = await service.getState()
+    assert.equal(finalState.staff.filter((person) => person.id === 'sarah').length, 1)
+    assert.equal(finalState.staffArchive.length, 0)
+  })
+})
+
 test('pump group assignments must reference an attendant on the station roster', async () => {
   await temporaryService(async (service) => {
     const state = await service.getState()

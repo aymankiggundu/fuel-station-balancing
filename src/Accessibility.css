@@ -1426,6 +1426,84 @@ body .button {
   font-weight: 700;
 }
 
+.inactive-attendant-list {
+  display: grid;
+  gap: 6px;
+  padding: 9px 8px;
+  border-top: 1px solid #eeedf5;
+  background: #fafafd;
+}
+
+.inactive-attendant-list > small {
+  padding: 3px 5px;
+  color: #858397;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+}
+
+.inactive-attendant-list button {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  min-height: 38px;
+  gap: 7px;
+  border: 1px solid #eceaf3;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #403b58;
+  cursor: pointer;
+  text-align: left;
+}
+
+.inactive-attendant-list button > span:first-child {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  background: #f1eff7;
+  color: #777087;
+  font-size: 9px;
+}
+
+.inactive-attendant-list button b {
+  overflow: hidden;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inactive-attendant-list .restore-label {
+  color: #5a4bd1;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.staff-remove {
+  display: grid;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  margin-left: 4px;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: #9a8fa6;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.staff-remove:hover,
+.staff-remove:focus-visible {
+  border-color: #decfd9;
+  background: #fff2f4;
+  color: #a64d60;
+  outline: none;
+}
+
 .staff-row.selected {
   border-left: 3px solid #5a4bd1;
   background: #f1efff;

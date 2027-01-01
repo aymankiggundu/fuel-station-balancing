@@ -288,6 +288,34 @@ function App() {
       };
       return { ...current, pumpGroups: [...current.pumpGroups, group] };
     });
+  const restoreAttendant = (attendantId) => {
+    setData((current) => {
+      const archived = (current.staffArchive ?? []).find((person) => person.id === attendantId)
+      if (!archived || current.staff.some((person) => person.id === attendantId)) return current
+      return {
+        ...current,
+        staffArchive: (current.staffArchive ?? []).filter((person) => person.id !== attendantId),
+        staff: [...current.staff, archived],
+      }
+    })
+    setActiveStaffId(attendantId)
+  }
+
+  const removeAttendant = (attendantId) => {
+    const attendant = data.staff.find((person) => person.id === attendantId)
+    if (!attendant) return
+    if (!window.confirm(`Remove ${attendant.name} from the active roster? Previous balanced shifts will keep this attendant in their records.`)) return
+    setData((current) => ({
+      ...current,
+      staffArchive: [...(current.staffArchive ?? []), attendant],
+      staff: current.staff.filter((person) => person.id !== attendantId),
+      meterRows: current.meterRows.map((row) => row.staffId === attendantId ? { ...row, staffId: "" } : row),
+      pumpGroups: current.pumpGroups.map((group) => group.staffId === attendantId ? { ...group, staffId: "" } : group),
+      transactions: current.transactions.map((transaction) => transaction.staffId === attendantId ? { ...transaction, staffId: "", status: "available" } : transaction),
+    }))
+    setActiveStaffId((currentId) => currentId === attendantId ? data.staff.find((person) => person.id !== attendantId)?.id ?? "" : currentId)
+  }
+
   const removeMeter = (id) =>
     setData((current) => ({
       ...current,
@@ -1004,6 +1032,8 @@ function App() {
                       state={data}
                       selectedId={selectedStaff?.id}
                       onSelect={setActiveStaffId}
+                      onRemove={removeAttendant}
+                      onRestore={restoreAttendant}
                       onAdd={() => {
                         const name = window.prompt("Attendant name")?.trim();
                         if (!name) return;
@@ -1345,7 +1375,7 @@ function SummaryItem({ icon, tone, label, value }) {
   );
 }
 
-function StaffList({ staff, state, selectedId, onSelect, onAdd }) {
+function StaffList({ staff, state, selectedId, onSelect, onAdd, onRemove, onRestore }) {
   return (
     <section className="staff-panel panel">
       <div className="panel-heading">
@@ -1386,10 +1416,40 @@ function StaffList({ staff, state, selectedId, onSelect, onAdd }) {
                     : "Not counted"}
                 </small>
               </span>
+              <span
+                className="staff-remove"
+                role="button"
+                tabIndex={0}
+                title={`Remove ${person.name} from future shifts`}
+                aria-label={`Remove ${person.name}`}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onRemove(person.id)
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    onRemove(person.id)
+                  }
+                }}
+              >×</span>
             </button>
           );
         })}
       </div>
+      {(state.staffArchive ?? []).length > 0 && (
+        <div className="inactive-attendant-list">
+          <small>REMOVED ATTENDANTS</small>
+          {(state.staffArchive ?? []).map((person) => (
+            <button type="button" key={person.id} onClick={() => onRestore(person.id)}>
+              <span>{person.initials}</span>
+              <b>{person.name}</b>
+              <span className="restore-label">Restore</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="staff-panel-footer">
         <span className="online-dot" /> Shift active
       </div>

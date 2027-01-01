@@ -29,7 +29,7 @@ The API provides `POST /api/auth/signup`, `POST /api/auth/signin`, `POST /api/au
 
 ## Shift workflow
 
-Enter all nozzles in the station meter table, set each nozzle's opening/closing meters and price, then assign it to an attendant. Assigning an attendant to a pump group applies to all of its nozzles. Individual nozzle assignments remain editable and can override the group assignment. Nozzles in the same group (for example, PMS 1 and AGO 1 in Pump 01) roll up as one pump. Group assignments persist between shifts.
+Enter all nozzles in the station meter table, set each nozzle's opening/closing meters and price, then assign it to an attendant. Use the remove control beside an attendant to remove that person from the active roster and future shifts. The attendant remains preserved in every previously closed shift snapshot. Assigning an attendant to a pump group applies to all of its nozzles. Individual nozzle assignments remain editable and can override the group assignment. Nozzles in the same group (for example, PMS 1 and AGO 1 in Pump 01) roll up as one pump. Group assignments persist between shifts.
 
 Each nozzle's sales are `(closing meter - opening meter) * price per litre`. Cash demanded is sales minus drops, plus fuel-card sales less top-ups, minus assigned cashless payments, credit invoices, and other expenses. Count cash by denomination or with an arithmetic expression; the app reconciles whole shillings.
 

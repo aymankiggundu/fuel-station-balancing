@@ -33,6 +33,7 @@ export class ShiftService {
       if (state.shift.status !== 'open') throw new ShiftError('This shift is already closed.', 409)
       if (state.meterRows.some((row) => !row.staffId)) throw new ShiftError('Assign every nozzle to an attendant before closing this shift.', 409)
       const closedAt = new Date().toISOString()
+      const snapshotStaff = [...state.staff, ...(state.staffArchive ?? [])].filter((person, index, all) => all.findIndex((candidate) => candidate.id === person.id) === index)
       const record = {
         id: state.shift.id,
         station: state.station,
@@ -43,8 +44,8 @@ export class ShiftService {
         startedAt: state.shift.startedAt,
         closedAt,
         status: 'closed',
-        totals: shiftTotals(state),
-        staff: state.staff,
+        totals: shiftTotals({ ...state, staff: snapshotStaff }),
+        staff: snapshotStaff,
         meterRows: state.meterRows,
         pumpGroups: state.pumpGroups,
         transactions: state.transactions,
@@ -77,6 +78,7 @@ export class ShiftService {
           id: randomUUID(), name: shiftName, date: shiftDate, status: 'open', startedAt, closedAt: null, previousShiftId: state.shift.id,
           managerCash: { denominations: Object.fromEntries([50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100].map((value) => [value, ''])), cashExpression: '' },
         },
+        staffArchive: [],
         staff: clearShiftAdjustments(state.staff),
         meterRows: state.meterRows.map((row) => ({ ...row, opening: row.closing })),
         transactions: [],
@@ -132,11 +134,11 @@ export class ShiftError extends Error {
 }
 
 function validateState(state, { ignoreArchivedShiftId = '' } = {}) {
-  if (!state || !Array.isArray(state.staff) || !Array.isArray(state.meterRows) || !Array.isArray(state.pumpGroups) || !Array.isArray(state.transactions) || !Array.isArray(state.history) || !state.shift) {
+  if (!state || !Array.isArray(state.staff) || !Array.isArray(state.staffArchive ?? []) || !Array.isArray(state.meterRows) || !Array.isArray(state.pumpGroups) || !Array.isArray(state.transactions) || !Array.isArray(state.history) || !state.shift) {
     throw new ShiftError('The submitted station state is incomplete.', 400)
   }
   if (!['open', 'closed'].includes(state.shift.status)) throw new ShiftError('Shift status is invalid.', 400)
-  const staffIds = new Set(state.staff.map((person) => person.id))
+  const staffIds = new Set([...state.staff, ...(state.staffArchive ?? [])].map((person) => person.id))
   const groupIds = new Set(state.pumpGroups.map((group) => group.id))
   for (const group of state.pumpGroups) {
     if (group.staffId && !staffIds.has(group.staffId)) throw new ShiftError(`Pump group ${group.label} refers to an unknown attendant.`, 400)

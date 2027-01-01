@@ -55,6 +55,7 @@ export function createInitialState() {
   return {
     station: { id: 'station-04', name: 'Kampala North', code: 'Station 04' },
     shift: { id: 'shift-initial', name: 'Evening shift', date: new Date().toISOString().slice(0, 10), status: 'open', startedAt: new Date().toISOString(), closedAt: null, managerCash: { denominations: Object.fromEntries(DENOMINATIONS.map((value) => [value, ''])), cashExpression: '' } },
+    staffArchive: [],
     staff: [
       { id: 'sarah', name: 'Sarah Namusoke', initials: 'SN', role: 'Attendant', drops: [{ id: 'drop-1', note: 'Safe drop · 14:30', amount: '320000' }], credits: [{ id: 'credit-1', company: 'CityLink Logistics', vehicle: 'UAQ 482K', product: 'AGO', litres: '18', price: '5480' }], expenses: [{ id: 'expense-1', note: 'Tea & water', amount: '12000' }], cashless: ['TXN-843921'], cardSales: '420000', cardTopups: '175000', denominations: Object.fromEntries(DENOMINATIONS.map((value) => [value, ''])), cashExpression: '' },
       { id: 'daniel', name: 'Daniel Okello', initials: 'DO', role: 'Attendant', drops: [], credits: [], expenses: [], cashless: [], cardSales: '0', cardTopups: '0', denominations: Object.fromEntries(DENOMINATIONS.map((value) => [value, ''])), cashExpression: '' },
