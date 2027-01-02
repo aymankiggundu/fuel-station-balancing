@@ -10,6 +10,7 @@ import {
 import {
   closeShift,
   loadProfile,
+  loadUsers,
   loadState,
   saveState,
   signIn,
@@ -42,6 +43,7 @@ const assignedStaffForGroup = (state, groupId) => {
 
 function App() {
   const [data, setData] = useState(null);
+  const [appUsers, setAppUsers] = useState([]);
   const [profile, setProfile] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [authMode, setAuthMode] = useState("signin");
@@ -85,11 +87,13 @@ function App() {
           return null;
         }
         setProfile(userProfile);
-        return loadState();
+        return Promise.all([loadState(), loadUsers()]);
       })
       .then((result) => {
         if (!active || !result) return;
-        setData(result);
+        const [state, usersResult] = result;
+        setData(state);
+        setAppUsers(usersResult.users ?? []);
         setAuthChecked(true);
         setSaveStatus("Saved to station server");
         setError("");
@@ -203,6 +207,17 @@ function App() {
       staff: current.staff.map((person) =>
         person.id === staffId ? updater(person) : person,
       ),
+    }));
+  const assignCardUser = (userId, staffId) =>
+    setData((current) => ({
+      ...current,
+      shift: {
+        ...current.shift,
+        cardAssignments: {
+          ...(current.shift.cardAssignments ?? {}),
+          [userId]: staffId,
+        },
+      },
     }));
   const updateSelectedStaff = (updater) =>
     selectedStaff && updateStaff(selectedStaff.id, updater);
@@ -611,9 +626,14 @@ function App() {
           `${imported.length} payment rows read; duplicates from this and previous shifts were skipped.`,
         );
       } else {
-        const result = parseFuelCardCsv(await file.text(), data.staff);
+        const result = parseFuelCardCsv(await file.text(), data.staff, appUsers, data.shift.cardAssignments ?? {});
         setData((current) => ({
           ...current,
+          shift: {
+            ...current.shift,
+            cardSales: String(result.validSales),
+            cardTopups: String(result.validTopups),
+          },
           staff: current.staff.map((person) => {
             const matches = result.matched.filter((entry) => entry.staffId === person.id);
             const sales = matches.filter((entry) => entry.category === "sales");
@@ -915,7 +935,9 @@ function App() {
                 >
                   <div>
                     <small>TOTAL CASH RECEIVED</small>
-                    <b>{money(managerCash.counted)}</b>
+                    <b style={{ display: "block", fontSize: "24px", lineHeight: 1.2, marginTop: "5px" }}>
+                      {money(managerCash.counted)}
+                    </b>
                   </div>
                   <div>
                     <small>ALL ATTENDANT DEMAND</small>
@@ -924,24 +946,25 @@ function App() {
                   <div
                     className={
                       managerVariance > 0
-                        ? "manager-short"
+                        ? "manager-excess"
                         : managerVariance < 0
-                          ? "manager-excess"
+                          ? "manager-short"
                           : "manager-even"
                     }
+                    style={{ color: managerHasCashCounts ? managerVariance > 0 ? "#1769aa" : managerVariance < 0 ? "#c43d3d" : undefined : undefined }}
                   >
                     <small>
                       {!managerHasCashCounts
                         ? "CASH VARIANCE"
                         : managerVariance > 0
-                          ? "SHIFT SHORTAGE"
+                          ? "SHIFT EXCESS"
                           : managerVariance < 0
-                            ? "SHIFT EXCESS"
+                            ? "SHIFT SHORTAGE"
                             : "SHIFT VARIANCE"}
                     </small>
                     <b>
                       {managerHasCashCounts
-                        ? money(Math.abs(managerVariance))
+                        ? `${managerVariance > 0 ? "+" : managerVariance < 0 ? "−" : ""}${money(Math.abs(managerVariance))}`
                         : "Waiting on cash counts"}
                     </b>
                   </div>
@@ -954,8 +977,11 @@ function App() {
                       <h2>General shift cash count</h2>
                       <p>Count every note and/or enter an arithmetic total. Both methods are added together.</p>
                     </div>
-                    <span className={`variance-pill ${managerVariance === 0 && managerCash.hasCounted ? "even" : "uneven"}`}>
-                      {managerCash.hasCounted ? `${managerVariance >= 0 ? "+" : ""}${money(managerVariance)} variance` : "Not counted"}
+                    <span
+                      className={`variance-pill ${managerVariance === 0 && managerCash.hasCounted ? "even" : "uneven"}`}
+                      style={{ color: managerCash.hasCounted ? managerVariance > 0 ? "#1769aa" : managerVariance < 0 ? "#c43d3d" : undefined : undefined }}
+                    >
+                      {managerCash.hasCounted ? `${managerVariance > 0 ? "+" : managerVariance < 0 ? "−" : ""}${money(Math.abs(managerVariance))} variance` : "Not counted"}
                     </span>
                   </div>
                   <div className="manager-cash-layout">
@@ -1078,6 +1104,7 @@ function App() {
                         removeLine={removeLine}
                         updateStaff={updateStaff}
                         unassignTransaction={unassignTransaction}
+                        assignTransaction={assignTransaction}
                         setActiveView={setActiveView}
                       />
                     )}
@@ -1136,14 +1163,15 @@ function App() {
               setLookupResult={setLookupResult}
               onLookup={lookupTransaction}
               onAdd={addManualTransaction}
-              onAssign={assignTransaction}
               onImport={(event) => importCsv(event, "transactions")}
             />
           )}
           {activeView === "fuel" && (
             <FuelPage
               data={data}
+              appUsers={appUsers}
               updateStaff={updateStaff}
+              onAssignUser={assignCardUser}
               onImport={(event) => importCsv(event, "cards")}
               onDownloadTemplate={handleDownloadFuelTemplate}
             />
@@ -1466,6 +1494,7 @@ function StaffCloseout({
   removeLine,
   updateStaff,
   unassignTransaction,
+  assignTransaction,
   setActiveView,
 }) {
   const update = (key, value) =>
@@ -1478,7 +1507,12 @@ function StaffCloseout({
             {person.initials}
           </span>
           <div>
-            <h2>{person.name}</h2>
+            <h2 style={{ display: "flex", alignItems: "baseline", gap: "12px", flexWrap: "wrap" }}>
+              {person.name}
+              <span style={{ color: "#1769aa", fontSize: "12px", fontWeight: 650 }}>
+                {money(totals.sales)} pump sales
+              </span>
+            </h2>
             <p>
               {person.role} <span>·</span> {totals.nozzleCount} assigned nozzle
               {totals.nozzleCount === 1 ? "" : "s"}
@@ -1556,12 +1590,21 @@ function StaffCloseout({
                 )
               );
             })}
-            <button
-              className="add-row-link"
-              onClick={() => setActiveView("transactions")}
-            >
-              ＋ Find and assign transaction
-            </button>
+            {data.transactions.some((transaction) => transaction.status === "available") ? (
+              <select
+                className="add-row-link"
+                aria-label="Assign unassigned cashless transaction"
+                value=""
+                onChange={(event) => event.target.value && assignTransaction(event.target.value, person.id)}
+              >
+                <option value="">＋ Assign transaction to this attendant</option>
+                {data.transactions.filter((transaction) => transaction.status === "available").map((transaction) => (
+                  <option key={transaction.id} value={transaction.id}>{transaction.id} · {money(amount(transaction.amount))}</option>
+                ))}
+              </select>
+            ) : (
+              <button className="add-row-link" onClick={() => setActiveView("transactions")}>＋ Import cashless transaction</button>
+            )}
           </div>
           <b className="adjustment-total">− {money(totals.cashless)}</b>
         </div>
@@ -1860,7 +1903,6 @@ function TransactionsPage({
   setLookupResult,
   onLookup,
   onAdd,
-  onAssign,
   onImport,
 }) {
   return (
@@ -1961,7 +2003,6 @@ function TransactionsPage({
                 <th>TRANSACTION</th>
                 <th>PROVIDER</th>
                 <th>AMOUNT</th>
-                <th>ASSIGNED TO</th>
                 <th>STATUS</th>
               </tr>
             </thead>
@@ -1978,12 +2019,6 @@ function TransactionsPage({
                     </span>
                   </td>
                   <td>{money(amount(transaction.amount))}</td>
-                  <td>
-                    <select aria-label={`Assign ${transaction.id}`} value={transaction.staffId ?? ""} onChange={(event) => onAssign(transaction.id, event.target.value)}>
-                      <option value="">Unassigned</option>
-                      {data.staff.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-                    </select>
-                  </td>
                   <td>
                     <span className={`status-tag ${transaction.status}`}>
                       {transaction.status === "assigned"
@@ -2007,7 +2042,14 @@ function TransactionsPage({
   );
 }
 
-function FuelPage({ data, updateStaff, onImport, onDownloadTemplate }) {
+function FuelPage({ data, appUsers, updateStaff, onAssignUser, onImport, onDownloadTemplate }) {
+  const cardAssignments = data.shift.cardAssignments ?? {};
+  const cardSales = data.shift && Object.prototype.hasOwnProperty.call(data.shift, "cardSales")
+    ? amount(data.shift.cardSales)
+    : data.staff.reduce((sum, person) => sum + amount(person.cardSales), 0);
+  const cardTopups = data.shift && Object.prototype.hasOwnProperty.call(data.shift, "cardTopups")
+    ? amount(data.shift.cardTopups)
+    : data.staff.reduce((sum, person) => sum + amount(person.cardTopups), 0);
   return (
     <section className="subpage">
       <div className="page-heading">
@@ -2029,6 +2071,37 @@ function FuelPage({ data, updateStaff, onImport, onDownloadTemplate }) {
       <div className="upload-hint">
         CSV columns in this order: <code>amount,type,name</code>. Use <code>sale</code> or{" "}
         <code>topup</code> in the type column; name must match an attendant.
+      </div>
+      <section className="panel register-panel">
+        <div className="panel-heading">
+          <div>
+            <h2>App users</h2>
+            <p>Assign users to attendants for this shift.</p>
+          </div>
+        </div>
+        <div className="register-table-wrap">
+          <table className="register-table">
+            <thead><tr><th>APP USER</th><th>ASSIGNED ATTENDANT</th></tr></thead>
+            <tbody>
+              {appUsers.map((user) => (
+                <tr key={user.id}>
+                  <td><b>{user.name}</b><small>{user.email}</small></td>
+                  <td>
+                    <select aria-label={`Assign ${user.name} to attendant`} value={cardAssignments[user.id] ?? ""} onChange={(event) => onAssignUser(user.id, event.target.value)}>
+                      <option value="">Unassigned</option>
+                      {data.staff.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <div className="register-summary">
+        <div><small>SHIFT CARD SALES</small><b>{money(cardSales)}</b></div>
+        <div><small>SHIFT TOP-UPS</small><b>{money(cardTopups)}</b></div>
+        <div><small>NET CARD ADJUSTMENT</small><b>{money(cardSales - cardTopups)}</b></div>
       </div>
       <section className="panel register-panel">
         <div className="panel-heading">

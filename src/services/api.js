@@ -16,6 +16,7 @@ export const signUp = (profile) => request('/api/auth/signup', { method: 'POST',
 export const signIn = (credentials) => request('/api/auth/signin', { method: 'POST', body: JSON.stringify(credentials) })
 export const signOut = () => request('/api/auth/signout', { method: 'POST', body: '{}' })
 export const loadProfile = () => request('/api/auth/profile')
+export const loadUsers = () => request('/api/auth/users')
 export const loadState = () => request('/api/state')
 export const saveState = (state) => request('/api/state', { method: 'PUT', body: JSON.stringify(state) })
 export const closeShift = () => request('/api/shifts/close', { method: 'POST', body: '{}' })

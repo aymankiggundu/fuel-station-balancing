@@ -73,6 +73,13 @@ export class AuthService {
     return user ? publicProfile(user) : null
   }
 
+  async listUsers(siteLocation) {
+    const state = await this.repository.load()
+    return state.users
+      .filter((user) => user.siteLocation === siteLocation)
+      .map(publicProfile)
+  }
+
   async signOut(token) {
     if (!token) return
     await this.serialize(async () => {

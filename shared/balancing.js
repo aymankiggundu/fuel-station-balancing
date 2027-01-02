@@ -54,7 +54,7 @@ export function money(value) {
 export function createInitialState() {
   return {
     station: { id: 'station-04', name: 'Kampala North', code: 'Station 04' },
-    shift: { id: 'shift-initial', name: 'Evening shift', date: new Date().toISOString().slice(0, 10), status: 'open', startedAt: new Date().toISOString(), closedAt: null, managerCash: { denominations: Object.fromEntries(DENOMINATIONS.map((value) => [value, ''])), cashExpression: '' } },
+    shift: { id: 'shift-initial', name: 'Evening shift', date: new Date().toISOString().slice(0, 10), status: 'open', startedAt: new Date().toISOString(), closedAt: null, managerCash: { denominations: Object.fromEntries(DENOMINATIONS.map((value) => [value, ''])), cashExpression: '' }, cardSales: '0', cardTopups: '0', cardAssignments: {} },
     staffArchive: [],
     staff: [
       { id: 'sarah', name: 'Sarah Namusoke', initials: 'SN', role: 'Attendant', drops: [{ id: 'drop-1', note: 'Safe drop · 14:30', amount: '320000' }], credits: [{ id: 'credit-1', company: 'CityLink Logistics', vehicle: 'UAQ 482K', product: 'AGO', litres: '18', price: '5480' }], expenses: [{ id: 'expense-1', note: 'Tea & water', amount: '12000' }], cashless: ['TXN-843921'], cardSales: '420000', cardTopups: '175000', denominations: Object.fromEntries(DENOMINATIONS.map((value) => [value, ''])), cashExpression: '' },
@@ -87,7 +87,7 @@ export function staffTotals(staff, state) {
   const expenses = staff.expenses.reduce((sum, item) => sum + amount(item.amount), 0)
   const cashless = staff.cashless.reduce((sum, id) => sum + amount(state.transactions.find((transaction) => transaction.id === id)?.amount), 0)
   const fuelCardAdjustment = amount(staff.cardSales) - amount(staff.cardTopups)
-  const demanded = sales - drops + fuelCardAdjustment - cashless - credits - expenses
+  const demanded = sales + fuelCardAdjustment - cashless - credits - expenses
   const denominationCount = DENOMINATIONS.reduce((sum, denomination) => sum + denomination * amount(staff.denominations[denomination]), 0)
   const expressionCount = amount(staff.cashExpression)
   const counted = denominationCount + expressionCount
@@ -108,9 +108,25 @@ export function shiftTotals(state) {
   const staff = state.staff.map((person) => ({ id: person.id, name: person.name, ...staffTotals(person, state) }))
   const managerCash = managerCashTotal(state)
   const attendantCounted = staff.reduce((sum, person) => sum + person.counted, 0)
+  const shiftCardSales = state.shift && Object.prototype.hasOwnProperty.call(state.shift, 'cardSales')
+    ? amount(state.shift.cardSales)
+    : staff.reduce((sum, person) => sum + amount(person.cardSales), 0)
+  const shiftCardTopups = state.shift && Object.prototype.hasOwnProperty.call(state.shift, 'cardTopups')
+    ? amount(state.shift.cardTopups)
+    : staff.reduce((sum, person) => sum + amount(person.cardTopups), 0)
+  const cashless = staff.reduce((sum, person) => sum + person.cashless, 0)
+  const credits = staff.reduce((sum, person) => sum + person.credits, 0)
+  const expenses = staff.reduce((sum, person) => sum + person.expenses, 0)
   return {
     sales: state.meterRows.reduce((sum, row) => sum + Math.max(0, amount(row.closing) - amount(row.opening)) * amount(row.price), 0),
-    demanded: staff.reduce((sum, person) => sum + person.demanded, 0),
+    cardSales: shiftCardSales,
+    cardTopups: shiftCardTopups,
+    cardAdjustment: shiftCardSales - shiftCardTopups,
+    cashless,
+    credits,
+    expenses,
+    demanded: state.meterRows.reduce((sum, row) => sum + Math.max(0, amount(row.closing) - amount(row.opening)) * amount(row.price), 0)
+      + shiftCardSales - shiftCardTopups - cashless - credits - expenses,
     counted: managerCash.hasCounted ? managerCash.counted : attendantCounted,
     managerCash,
     attendantCounted,

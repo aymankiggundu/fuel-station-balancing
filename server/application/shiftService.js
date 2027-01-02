@@ -77,6 +77,7 @@ export class ShiftService {
         shift: {
           id: randomUUID(), name: shiftName, date: shiftDate, status: 'open', startedAt, closedAt: null, previousShiftId: state.shift.id,
           managerCash: { denominations: Object.fromEntries([50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100].map((value) => [value, ''])), cashExpression: '' },
+          cardSales: '0', cardTopups: '0', cardAssignments: {},
         },
         staffArchive: [],
         staff: clearShiftAdjustments(state.staff),

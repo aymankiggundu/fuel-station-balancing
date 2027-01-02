@@ -34,6 +34,9 @@ export function createApiHandler(authService, getShiftService, { secureCookie = 
       if (!profile && request.method === 'GET' && url.pathname === '/api/auth/profile') return sendJson(response, 200, { profile: null })
       if (!profile) return sendJson(response, 401, { error: 'Sign in to access this station.' })
       if (request.method === 'GET' && url.pathname === '/api/auth/profile') return sendJson(response, 200, { profile })
+      if (request.method === 'GET' && url.pathname === '/api/auth/users') {
+        return sendJson(response, 200, { users: await authService.listUsers(profile.siteLocation) })
+      }
       const shiftService = await getShiftService(profile.siteLocation)
       if (request.method === 'GET' && url.pathname === '/api/state') {
         return sendJson(response, 200, await shiftService.getState())
